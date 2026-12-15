@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080b10"><meta name="description" content="THE QUIET WARD — first-person survival horror across abandoned homes and sprawling hospitals."><title>THE QUIET WARD — 3D Survival Horror</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05080c;color:#e9edf0;font-family:system-ui,Arial;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none}
+#top{position:absolute;left:14px;right:14px;top:max(12px,env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:flex-start;text-shadow:0 2px 8px #000}
+.brand{font:700 13px Georgia,serif;letter-spacing:.2em}.status{font-size:11px;color:#c3cbd0;text-align:right;letter-spacing:.1em}
+#objective{position:absolute;left:50%;top:14%;transform:translateX(-50%);padding:8px 12px;border:1px solid #a7b3bd55;background:#081018b8;border-radius:7px;font-size:12px;letter-spacing:.08em;text-align:center;max-width:85vw}
+#cross{position:absolute;left:50%;top:50%;width:14px;height:14px;transform:translate(-50%,-50%);opacity:.8}
+#cross:before,#cross:after{content:"";position:absolute;background:#e8ecec;box-shadow:0 0 5px #fff}
+#cross:before{width:1px;height:12px;left:6px;top:1px}#cross:after{height:1px;width:12px;left:1px;top:6px}
+#hint{position:absolute;left:50%;bottom:26%;transform:translateX(-50%);background:#090f16d9;border:1px solid #aab4bb55;border-radius:7px;padding:9px 13px;font-size:12px;display:none;white-space:nowrap}
+#message{position:absolute;left:50%;top:23%;transform:translateX(-50%);font:italic 17px Georgia,serif;text-align:center;text-shadow:0 2px 10px #000;max-width:90vw}
+#memoryStory{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);width:min(520px,88vw);z-index:10;display:none;padding:16px 18px;background:linear-gradient(135deg,#111a20f2,#080b10f2);border:1px solid #9fc4c477;border-left:4px solid #82c9d8;border-radius:8px;box-shadow:0 12px 45px #000;text-align:left;pointer-events:none}#memoryStory b{display:block;color:#9edce7;letter-spacing:.18em;font:700 10px system-ui;margin-bottom:7px}#memoryStory span{font:italic 15px/1.5 Georgia,serif;color:#eee5d6}
+
+#controls{position:absolute;inset:0;pointer-events:none}
+#stickBase{position:absolute;left:22px;bottom:max(24px,env(safe-area-inset-bottom));width:138px;height:138px;border-radius:50%;background:#d8e1e51c;border:1px solid #d8e1e54a;pointer-events:auto;touch-action:none}
+#stick{position:absolute;width:54px;height:54px;left:41px;top:41px;border-radius:50%;background:#dbe4e566;border:1px solid #eaf0f077;box-shadow:0 2px 12px #0008}
+.btn{position:absolute;pointer-events:auto;touch-action:none;border:1px solid #dce5e577;background:#101820b9;color:#fff;border-radius:50%;width:66px;height:66px;font-weight:800;font-size:11px;letter-spacing:.04em;box-shadow:0 4px 14px #0008;backdrop-filter:blur(4px)}
+.btn:active,.btn.active{background:#8b3438dd;border-color:#ffd5d5}
+#jump{right:22px;bottom:max(28px,env(safe-area-inset-bottom));width:72px;height:72px}
+#crouch{right:104px;bottom:max(42px,env(safe-area-inset-bottom));width:60px;height:60px}
+#run{right:25px;bottom:max(112px,calc(env(safe-area-inset-bottom) + 112px));width:56px;height:56px}
+#interact{right:105px;bottom:max(119px,calc(env(safe-area-inset-bottom) + 119px));width:68px;height:68px;border-radius:18px}
+#flashlight{right:24px;bottom:max(195px,calc(env(safe-area-inset-bottom) + 195px));width:62px;height:62px;border-radius:18px}
+#flashlight{z-index:6}#look{z-index:1}#flashlight.active{background:#a47c35e8;border-color:#ffe4a3;color:#fff}
+#jumpscare{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:#050000f2;pointer-events:none}
+#jumpscare.show{display:flex;animation:scare .62s steps(2,end)}
+#jumpscare svg{width:min(82vw,520px);height:auto;filter:drop-shadow(0 0 35px #c00000);animation:face .62s ease-out}
+@keyframes scare{0%{opacity:0}8%{opacity:1}25%{opacity:.75}45%{opacity:1}100%{opacity:0}}
+@keyframes face{0%{transform:scale(.2) rotate(-8deg)}35%{transform:scale(1.25) rotate(3deg)}100%{transform:scale(1)}}
+body.shake #game{animation:shake .35s linear}
+@keyframes shake{0%,100%{transform:translate(0)}20%{transform:translate(-9px,5px)}40%{transform:translate(8px,-5px)}60%{transform:translate(-6px,-3px)}80%{transform:translate(7px,4px)}}
+#look{position:absolute;right:0;top:18%;width:48%;height:52%;pointer-events:auto;touch-action:none}
+#start,#end{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#1a2732ed,#030609f7);z-index:5;padding:22px}
+.card{width:min(480px,100%);border:1px solid #63717d66;background:#0b1119ed;border-radius:16px;padding:24px;box-shadow:0 20px 80px #000}
+h1{font:700 clamp(29px,8vw,44px)/1 Georgia,serif;letter-spacing:.12em;margin:0 0 8px}.sub{font-size:10px;letter-spacing:.22em;color:#b86b70}
+.card p{color:#c1cbd2;line-height:1.55;font-size:14px}.startbtn{width:100%;padding:15px;border:1px solid #b88c72;background:#342b2a;color:#fff;border-radius:9px;font-weight:800;letter-spacing:.14em;font-size:13px;margin-top:12px}
+.tips{font-size:11px!important;color:#87949e!important}
+#vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 70%,#0003 100%);pointer-events:none}
+#damage{position:absolute;inset:0;background:#9d101033;opacity:0;pointer-events:none}
+@media(min-width:900px){#stickBase{left:35px}#look{width:40%;height:75%;top:10%}}
+
+<style>
+#start{overflow:auto;align-items:flex-start;padding:16px}.card{margin:auto;max-height:94vh;overflow:auto;width:min(760px,100%)}
+.menuGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}.menuTile{background:#121d27;border:1px solid #52616d;border-radius:10px;padding:12px;color:#edf2f4;text-align:left}.menuTile.selected{border-color:#d5a66b;background:#30251e}.menuTile b{display:block;font-size:13px;letter-spacing:.08em}.menuTile small{display:block;color:#aab6bd;margin-top:4px;line-height:1.35}.settingRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #ffffff18;font-size:13px}.settingRow select,.settingRow input{max-width:48%;background:#18232c;color:#fff;border:1px solid #667783;border-radius:6px;padding:7px}.subhead{font-size:11px;letter-spacing:.18em;color:#d4a16b;margin:14px 0 6px}.startbtn.secondary{background:#17222c;border-color:#64727c}.pill{display:inline-block;border:1px solid #75838b;border-radius:20px;padding:4px 8px;font-size:10px;color:#c8d1d6;margin:3px}#memoryHud{position:absolute;right:14px;top:70px;font-size:11px;text-align:right;color:#e4d5b6;text-shadow:0 2px 5px #000}#pause{position:fixed;inset:0;z-index:7;display:none;align-items:center;justify-content:center;background:#030609eF;padding:20px}#pause .card{max-width:420px}#achievement{position:fixed;z-index:9;top:12%;left:50%;transform:translateX(-50%);background:#1a211e;border:1px solid #c6a56b;padding:10px 15px;border-radius:9px;display:none;text-align:center;box-shadow:0 8px 30px #000}#top{right:14px}#objective{top:12%}#miniMap{position:fixed;right:12px;top:58px;width:clamp(112px,25vw,164px);height:auto;aspect-ratio:1;z-index:4;pointer-events:none;border:1px solid #9b8b7777;border-radius:8px;background:#030608c9;box-shadow:0 5px 22px #000c;opacity:.92}#interact{z-index:8;background:#4a3026e8;border:2px solid #d5b28a;box-shadow:0 0 18px #9c674a55}#jump,#crouch,#run{z-index:5}#look{z-index:1}#start{background:radial-gradient(ellipse at 50% 42%,#211416f2 0%,#09090df7 48%,#010204 100%)}#start:before{content:'';position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 3px,#b9a6a608 4px),radial-gradient(ellipse at center,transparent 35%,#000b 100%)}#start .card{position:relative;border-color:#70484a88;background:linear-gradient(145deg,#130e12f5,#07090df7);box-shadow:0 22px 90px #000, inset 0 0 35px #5c20201c}#start h1{color:#e2d5cf;text-shadow:0 0 16px #8c343455,2px 3px #000}#start .sub{color:#bd666b}#start .menuTile{background:#100d11;border-color:#573b40}#start .menuTile.selected{background:#291719;border-color:#b66b67}#interact:active{background:#985443f2}
+@media(max-width:560px){.menuGrid{grid-template-columns:1fr 1fr}.card{padding:17px}.card p{font-size:12px}}
+</style>
+</style></head><body>
+<div id="game"></div><div id="hud">
+ <div id="top"><div class="brand">THE QUIET WARD <span style="color:#b85b60">/ 3D</span></div><div class="status" id="stats">NIGHT 01<br>HEALTH 100<br>BATTERY 100%</div></div>
+ <div id="objective">FIND THE EXIT KEY</div><div id="cross"></div><div id="hint"></div><div id="message"></div><div id="memoryStory"><b>MEMORY RECOVERED</b><span id="memoryText"></span></div>
+ <div id="controls">
+  <div id="stickBase"><div id="stick"></div></div>
+  <div id="look" aria-label="Drag to look around"></div>
+  <button class="btn" id="jump">JUMP</button><button class="btn" id="crouch">CROUCH</button><button class="btn" id="run">RUN</button><button class="btn" id="interact">USE</button><button class="btn" id="flashlight">LIGHT</button>
+ </div><div id="vignette"></div><div id="damage"></div>
+</div>
+<div id="start"><div class="card"><div class="sub">FIRST-PERSON SURVIVAL HORROR · EXPANDED EDITION</div><h1>THE QUIET<br>WARD</h1><p>A hundred nights across abandoned homes and vast hospitals. Recover the memories that reveal how you arrived. Find the truth. Survive what remembers you.</p>
+<div class="subhead">SELECT GAME MODE</div><div class="menuGrid"><button class="menuTile selected" data-mode="career"><b>CAREER · 100 LEVELS</b><small>Explore abandoned houses, sprawling hospitals and sealed treatment wings.</small></button><button class="menuTile" data-mode="infinite"><b>INFINITE NIGHT</b><small>Endless escalating survival. Your run ends when you die.</small></button><button class="menuTile" data-mode="squad"><b>SQUAD / BOTS</b><small>Explore with 2, 3, or 4 total characters, including you.</small></button><button class="menuTile" data-mode="practice"><b>FREE EXPLORE</b><small>Explore a maze without the creature hunting you.</small></button></div>
+<div class="subhead">RUN SETUP</div><div class="settingRow"><span>Difficulty</span><select id="difficulty"><option value="easy">Story</option><option value="normal" selected>Normal</option><option value="hard">Nightmare</option></select></div><div class="settingRow"><span>Map theme</span><select id="mapTheme"><option value="hospital" selected>Abandoned Mega Hospital</option><option value="house">Abandoned Family House</option><option value="ward">Abandoned Ward</option><option value="basement">Flooded Basement</option><option value="asylum">Old Asylum</option><option value="lab">Research Wing</option><option value="morgue">The Morgue</option><option value="chapel">Abandoned Chapel</option><option value="tunnels">Service Tunnels</option><option value="children">Children’s Ward</option></select></div><div class="settingRow" id="botRow"><span>Squad size (including you)</span><select id="botCount"><option>2</option><option selected>3</option><option>4</option></select></div>
+<div class="subhead">SETTINGS</div><div class="settingRow"><span>Visual style</span><select id="pixelStyle"><option value="16">16-bit · detailed</option><option value="8">8-bit · retro</option></select></div><div class="settingRow"><span>Graphics quality</span><select id="quality"><option value="low">Performance</option><option value="medium" selected>Balanced</option><option value="high">High</option></select></div><div class="settingRow"><span>Look sensitivity</span><input id="sensitivity" type="range" min="2" max="14" value="6"></div><div class="settingRow"><span>Touch controls</span><span>Joystick + drag-look</span></div><div class="settingRow"><span>Desktop controls</span><span>WASD · mouse · E · F · Shift</span></div>
+<button class="startbtn" id="begin">ENTER THE WARD</button><button class="startbtn secondary" id="showAchievements">VIEW ACHIEVEMENTS</button><p class="tips">Mobile: left joystick to move · drag right side to look · use the buttons. Desktop: WASD to move · mouse to look · E to use · F for flashlight · Shift to run · Esc to pause. Squad mode uses offline AI companions, not online matchmaking.</p></div></div>
+<div id="pause"><div class="card"><div class="sub">SURVIVAL PAUSED</div><h1>TAKE A BREATH</h1><p id="pauseInfo"></p><button class="startbtn" id="resume">RESUME</button><button class="startbtn secondary" id="backMenu">MAIN MENU</button></div></div><div id="achievement"></div><div id="memoryHud"></div>
+<canvas id="miniMap" width="180" height="180" aria-label="Maze map"></canvas>
+<div id="jumpscare" aria-hidden="true"><svg viewBox="0 0 420 420"><defs><radialGradient id="skin"><stop stop-color="#e3d7c6"/><stop offset=".55" stop-color="#74645e"/><stop offset="1" stop-color="#171012"/></radialGradient></defs><path d="M55 205 Q38 52 210 28 Q382 52 365 205 L330 360 Q210 430 90 360Z" fill="url(#skin)"/><path d="M80 155 Q135 90 190 165 Q135 215 80 155M230 165 Q285 90 340 155 Q285 215 230 165" fill="#090607"/><ellipse cx="135" cy="160" rx="20" ry="28" fill="#d51e24"/><ellipse cx="285" cy="160" rx="20" ry="28" fill="#d51e24"/><path d="M205 165 L178 255 L225 250" fill="#21191a"/><path d="M115 290 Q210 250 305 290 L285 365 Q210 405 135 365Z" fill="#090405"/><path d="M140 292 L158 350 L175 300 L194 360 L212 300 L230 360 L250 300 L268 350 L282 292" fill="#e7dfd0"/></svg></div>
+<div id="end" style="display:none"><div class="card"><div class="sub">CASE FILE CLOSED</div><h1 id="endingTitle">YOU ESCAPED</h1><p id="endingText"></p><button class="startbtn" onclick="location.reload()">PLAY AGAIN</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const $=id=>document.getElementById(id);let scene,camera,renderer,clock,started=false,ended=false,paused=false;
+let yaw=0,pitch=0,velY=0,grounded=true,crouched=false,running=false,health=100,battery=100,flashOn=false,hasKey=false;
+let mode='career',level=1,runDepth=1,mazeSize=17,theme='ward',difficulty='normal',pixelStyle=16,quality='medium',lookSensitivity=.006;
+let player={x:0,z:0},move={x:0,y:0},moveVel={x:0,z:0},walkBob=0,handRig=null,joyId=null,lookId=null,lastLook={x:0,y:0};let colliders=[],interactables=[],memories=[],secrets=[],bots=[],enemy=null,flashlightSpot,flashlightFill;
+let memoriesFound=0,secretCount=0,mapCtx=null,mapTick=0,achievements=JSON.parse(localStorage.getItem('qwAchievements')||'{}'),totalDeaths=0,mazeGrid=[],exitCell={x:0,z:0};
+const wallMats={hospital:0x343b40,house:0x493d35,ward:0x343b40,basement:0x26383c,asylum:0x40312f,lab:0x303b49,morgue:0x3c4244,chapel:0x403638,tunnels:0x303537,children:0x443c43};let wallMat,floorMat,ceilingMat,darkMat,keyMat,doorMat;
+const mat=(c,r=.9,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+// Original procedural PBR-style surface library. Mobile uses 2K maps; desktop high detail can use 4K.
+const textureLoader=new THREE.TextureLoader();
+function surfaceSet(name,repeatX=3,repeatY=3){
+ const hi=(quality==='high'&&innerWidth>900)?'_4k':'';
+ const map=textureLoader.load('textures/'+name+hi+'_albedo.jpg');
+ map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(repeatX,repeatY);map.colorSpace=THREE.SRGBColorSpace;
+ const normal=textureLoader.load('textures/'+name+hi+'_normal.jpg');normal.wrapS=normal.wrapT=THREE.RepeatWrapping;normal.repeat.set(repeatX,repeatY);
+ const rough=textureLoader.load('textures/'+name+hi+'_roughness.jpg');rough.wrapS=rough.wrapT=THREE.RepeatWrapping;rough.repeat.set(repeatX,repeatY);
+ return {map,normalMap:normal,roughnessMap:rough,roughness:.94};
+}
+let ambienceAudio=null,pipeAudio=null;
+function startAmbience(){
+ try{
+  if(!ambienceAudio){ambienceAudio=new Audio();ambienceAudio.loop=true;ambienceAudio.volume=.32}
+  const file=theme==='house'?'house_wind.ogg':(['basement','tunnels','morgue'].includes(theme)?'sublevel_drone.ogg':'hospital_ambience.ogg');
+  ambienceAudio.src='audio/'+file;ambienceAudio.currentTime=0;
+  const promise=ambienceAudio.play();if(promise&&promise.catch)promise.catch(()=>{});
+  if(!pipeAudio){pipeAudio=new Audio('audio/distant_pipe_knocks.ogg');pipeAudio.loop=true;pipeAudio.volume=.10}
+  const pp=pipeAudio.play();if(pp&&pp.catch)pp.catch(()=>{});
+ }catch(e){}
+}
+function stopAmbience(){if(ambienceAudio){ambienceAudio.pause();ambienceAudio.currentTime=0}if(pipeAudio){pipeAudio.pause();pipeAudio.currentTime=0}}
+
+function award(id,title,desc){if(achievements[id])return;achievements[id]=true;localStorage.setItem('qwAchievements',JSON.stringify(achievements));let el=$('achievement');el.innerHTML='<b>ACHIEVEMENT UNLOCKED</b><br>'+title+'<br><small>'+desc+'</small>';el.style.display='block';setTimeout(()=>el.style.display='none',3300)}
+function showAchievements(){let names={firstMemory:'First Remembrance',allMemories:'Whole Story',secret1:'Not on the Map',secret5:'Ward Explorer',escape:'I Made It Out',level10:'Ten Nights',level50:'Halfway Home',level100:'The Last Door',infinite10:'Still Breathing'};let got=Object.keys(achievements).filter(k=>achievements[k]).length;alert('ACHIEVEMENTS  '+got+'/'+Object.keys(names).length+'\n\n'+Object.entries(names).map(([k,v])=>(achievements[k]?'✓ ':'○ ')+v).join('\n'))}
+function makeMaze(n){let g=Array.from({length:n},()=>Array(n).fill(1));function carve(x,z){g[z][x]=0;let dirs=[[2,0],[-2,0],[0,2],[0,-2]].sort(()=>Math.random()-.5);for(let [dx,dz] of dirs){let nx=x+dx,nz=z+dz;if(nx>0&&nz>0&&nx<n-1&&nz<n-1&&g[nz][nx]){g[z+dz/2][x+dx/2]=0;carve(nx,nz)}}}carve(1,1);return g}
+function makeBuildingPlan(n){
+ // Four large rooms connected by a broad cross-shaped corridor: no maze dead-end carving.
+ let g=Array.from({length:n},()=>Array(n).fill(1));
+ function room(x1,z1,x2,z2){for(let z=z1;z<=z2;z++)for(let x=x1;x<=x2;x++)g[z][x]=0}
+ function hall(x1,z1,x2,z2){for(let z=Math.min(z1,z2);z<=Math.max(z1,z2);z++)for(let x=Math.min(x1,x2);x<=Math.max(x1,x2);x++)g[z][x]=0}
+ room(2,2,9,9);room(15,2,22,9);room(2,15,9,22);room(15,15,22,22);
+ hall(11,1,13,23);hall(1,11,23,13);hall(1,1,1,12);
+ hall(5,5,12,5);hall(19,5,12,5);hall(5,19,12,19);hall(19,19,12,19);
+ // Door openings and small alcoves make the plan read as a building rather than a grid.
+ hall(9,5,11,5);hall(13,5,15,5);hall(9,19,11,19);hall(13,19,15,19);
+ return g;
+}
+function addBuildingFurniture(cell,offset){
+ const wood=mat(theme==='house'?0x49372a:0x3b4145),fabric=mat(theme==='house'?0x62504a:0x66727a),metal=mat(0x343a3e,.65,.35);
+ const fabricSurface=surfaceSet(theme==='house'?'worn_carpet':'hospital_curtain',2,2);Object.assign(fabric,fabricSurface);
+ const bed=(x,z)=>{addBox(x,.28,z,2.25,.42,1.25,metal,true);addBox(x,.56,z,2.05,.16,1.12,fabric,false);addBox(x,.72,z-.43,.62,.12,.38,mat(0xaaa39a),false)};
+ const cabinet=(x,z)=>{addBox(x,.78,z,.85,1.55,.72,wood,true);addBox(x,.82,z-.38,.68,.06,.04,metal,false)};
+ const desk=(x,z)=>{addBox(x,.72,z,1.5,.12,.72,wood,true);addBox(x,.34,z,.12,.7,.12,metal,false);addBox(x,.34,z+.3,.12,.7,.12,metal,false)};
+ const points=[[-6.5,-6.5],[6.5,-6.5],[-6.5,6.5],[6.5,6.5]];
+ points.forEach(([x,z],i)=>{let wx=x*cell/1.0/1.0, wz=z*cell/1.0/1.0;
+   if(theme==='house'){bed(wx-1.1,wz+1.0);cabinet(wx+1.2,wz-1.1);desk(wx-1.0,wz-1.6)}
+   else {bed(wx-1.0,wz+1.1);bed(wx+1.1,wz-1.0);cabinet(wx+1.3,wz+1.2)}
+ });
+}
+function addBox(x,y,z,w,h,d,m,collide=true){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);scene.add(o);if(collide)colliders.push({x,z,hw:w/2,hd:d/2});return o}
+function addPickup(x,z,kind,index=0){let group=new THREE.Group();let color=kind==='memory'?0x7ec7d5:kind==='secret'?0xd7a64e:kind==='key'?0xd7bd70:0x9bbf76;let orb=new THREE.Mesh(new THREE.IcosahedronGeometry(kind==='memory'?.24:.19,1),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:1.15,roughness:.35}));group.add(orb);let ring=new THREE.Mesh(new THREE.TorusGeometry(.31,.035,6,18),mat(color,.4,.4));ring.rotation.x=Math.PI/2;group.add(ring);group.position.set(x,.65,z);scene.add(group);group.userData={kind,index};interactables.push(group);if(kind==='memory')memories.push(group);if(kind==='secret')secrets.push(group);return group}
+function buildWorld(){
+ colliders=[];interactables=[];memories=[];secrets=[];bots=[];if(renderer){renderer.dispose();renderer=null}$('game').innerHTML='';
+ scene=new THREE.Scene();let themeColor={hospital:0x10151a,house:0x17100d,ward:0x10151a,basement:0x0b171a,asylum:0x180e0e,lab:0x0d1721,morgue:0x101719,chapel:0x190f16,tunnels:0x101314,children:0x1b1019}[theme];scene.background=new THREE.Color(themeColor);scene.fog=new THREE.FogExp2(themeColor,difficulty==='hard'?.052:difficulty==='normal'?.036:.024);
+ camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.08,160);camera.rotation.order='YXZ';let pix=quality==='low'?.65:quality==='high'?1.5:1;renderer=new THREE.WebGLRenderer({antialias:quality==='high',powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio*pix,pixelStyle===8?0.65:1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;$('game').innerHTML='';$('game').appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0x71808d,0x24201e,.28));scene.add(new THREE.AmbientLight(0xffffff,.16));let dl=new THREE.DirectionalLight(0x8995a2,.18);dl.position.set(-3,8,5);scene.add(dl);
+ wallMat=mat(wallMats[theme]||0x343b40);floorMat=mat(theme==='basement'?0x182326:theme==='house'?0x29201b:0x202529);ceilingMat=mat(0x11171b);darkMat=mat(0x090d11);keyMat=mat(0xd2ad55,.3,.7);doorMat=mat(0x443b35);
+ const wallSurface=surfaceSet(theme==='house'?'house_wallpaper':(['basement','tunnels'].includes(theme)?'dirty_concrete':'hospital_wall'),2,2);
+ const floorSurface=surfaceSet(theme==='house'?'house_wood':(['basement','tunnels'].includes(theme)?'dirty_concrete':'hospital_tile'),7,7);
+ const ceilingSurface=surfaceSet('ceiling_plaster',5,5);
+ Object.assign(wallMat,wallSurface);Object.assign(floorMat,floorSurface);Object.assign(ceilingMat,ceilingSurface);
+ wallMat.needsUpdate=floorMat.needsUpdate=ceilingMat.needsUpdate=true;
+ let n=25,cell=3,offset=(n-1)*cell/2;mazeSize=n;mazeGrid=makeBuildingPlan(n);mazeGrid[1][1]=0;mazeGrid[n-2][n-2]=0;player={x:-offset+cell,z:-offset+cell};exitCell={x:offset-cell,z:offset-cell};
+ addBox(0,-.22,0,n*cell,.4,n*cell,floorMat,false);addBox(0,3.2,0,n*cell,.3,n*cell,ceilingMat,false);
+ for(let z=0;z<n;z++)for(let x=0;x<n;x++){let wx=x*cell-offset,wz=z*cell-offset;if(mazeGrid[z][x])addBox(wx,1.5,wz,cell,3,cell,wallMat,true);else if(Math.random()<.075){let l=new THREE.PointLight(theme==='lab'?0x8fbbe5:theme==='house'?0xe0a36a:0xc7d9e8,theme==='house'?.65:1.2,theme==='house'?6:8);l.position.set(wx,2.55,wz);scene.add(l)}}
+ addBuildingFurniture(cell,offset);
+ // Room dressing: bedside lockers, IV stands, chairs, house dressers and wall lamps.
+ function addChair(x,z,woodMode=false){
+  const frame=mat(woodMode?0x493326:0x343a3e,.82,.18),seat=mat(woodMode?0x4b3530:0x59636a);
+  addBox(x,.48,z,.62,.13,.62,seat,false);addBox(x,.9,z-.24,.62,.72,.12,seat,false);
+  for(const dx of [-.24,.24])for(const dz of [-.24,.24])addBox(x+dx,.23,z+dz,.07,.46,.07,frame,false);
+ }
+ function addIVStand(x,z){
+  const steel=mat(0x788187,.38,.72),bag=mat(0x9ba9a0,.48);
+  addBox(x,1.35,z,.045,2.45,.045,steel,false);addBox(x,2.55,z,.62,.045,.045,steel,false);
+  addBox(x+.19,2.22,z,.28,.42,.12,bag,false);
+  for(let a=0;a<4;a++){let an=a*Math.PI/2;addBox(x+Math.cos(an)*.22,.06,z+Math.sin(an)*.22,.42,.055,.055,steel,false)}
+ }
+ function addWallLamp(x,z,warm=false){
+  const glow=new THREE.MeshStandardMaterial({color:warm?0xffc17d:0xc7dce8,emissive:warm?0x8a3e12:0x36556b,emissiveIntensity:.65});
+  addBox(x,2.45,z,.48,.12,.18,glow,false);
+  const light=new THREE.PointLight(warm?0xffa65e:0xb8d6e8,warm?.32:.48,5);light.position.set(x,2.25,z);scene.add(light);
+ }
+ const rooms=[[-18,-18],[18,-18],[-18,18],[18,18]];
+ rooms.forEach(([rx,rz])=>{
+  if(theme==='house'){
+   addChair(rx-1.7,rz+1.7,true);addBox(rx+1.8,.58,rz+1.5,1,1.1,.65,mat(0x4a3021),true);
+   addBox(rx+1.8,1.18,rz+1.5,1.04,.08,.69,mat(0x65432c),false);addWallLamp(rx,rz-2.1,true);
+  }else{
+   addIVStand(rx-1.8,rz+1.4);addChair(rx+1.8,rz+1.6,false);
+   addBox(rx+1.8,.62,rz-1.7,.72,1.2,.65,mat(0x454d52,.7,.25),true);addWallLamp(rx,rz-2.1,false);
+  }
+ });
+ for(let q=-3;q<=3;q++){
+  let lx=q*6;addBox(lx,3.0,0,1.25,.08,.42,mat(0x647078,.7,.2),false);
+  let strip=new THREE.MeshStandardMaterial({color:0xc5d4d4,emissive:0x405b64,emissiveIntensity:.35});
+  addBox(lx,2.94,0,1.05,.035,.3,strip,false);
+ }
+
+ // Exit gate at the far end, key near the start but not in the spawn cell.
+ let exit=addBox(exitCell.x,1.25,exitCell.z,1.5,2.5,.25,doorMat,false);exit.userData={kind:'exit'};interactables.push(exit);
+ let keyCell=[3,1];if(mazeGrid[keyCell[1]][keyCell[0]]){keyCell=[1,3]}if(mazeGrid[keyCell[1]][keyCell[0]]){outer:for(let kz=1;kz<n-1;kz++)for(let kx=1;kx<n-1;kx++)if(!mazeGrid[kz][kx]&&(kx!==1||kz!==1)){keyCell=[kx,kz];break outer}}addPickup(keyCell[0]*cell-offset,keyCell[1]*cell-offset,'key');
+ // Exactly sixteen collectible memories per generated maze.
+ let floors=[];for(let z=1;z<n-1;z++)for(let x=1;x<n-1;x++)if(!mazeGrid[z][x]&&!(x===1&&z===1)&&!(x===n-2&&z===n-2))floors.push([x,z]);floors=floors.filter(c=>!(c[0]===keyCell[0]&&c[1]===keyCell[1]));floors.sort(()=>Math.random()-.5);
+ for(let i=0;i<16;i++){let c=floors[i%floors.length];addPickup(c[0]*cell-offset,c[1]*cell-offset,'memory',i+1)}
+ for(let i=0;i<Math.min(7,Math.floor(n/3));i++){let c=floors[20+i*3]||floors[floors.length-1-i];if(c)addPickup(c[0]*cell-offset,c[1]*cell-offset,'secret',i+1)}
+ for(let i=0;i<Math.min(4,Math.floor(n/5));i++){let c=floors[40+i*4]||floors[i];if(c)addPickup(c[0]*cell-offset,c[1]*cell-offset,'battery')}
+ // Horror pursuer, disabled in free explore.
+ enemy=new THREE.Group();let eb=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.95,4,8),darkMat);eb.position.y=1;enemy.add(eb);let eh=new THREE.Mesh(new THREE.SphereGeometry(.3,10,8),mat(0x151719));eh.position.y=1.8;enemy.add(eh);for(let side of [-1,1]){let eye=new THREE.Mesh(new THREE.SphereGeometry(.05,8,8),mat(0xd91d27));eye.position.set(side*.12,1.85,-.24);enemy.add(eye)}enemy.position.set(exitCell.x-cell,0,exitCell.z);enemy.userData={active:false,speed:(difficulty==='easy'?.65:difficulty==='hard'?1.8:1.05)+level*.008};scene.add(enemy);
+ flashlightSpot=new THREE.SpotLight(0xffedc4,240,48,Math.PI/3,.5,1);flashlightSpot.position.set(0,-.04,0);flashlightSpot.target.position.set(0,-.08,-1);camera.add(flashlightSpot);camera.add(flashlightSpot.target);flashlightFill=new THREE.PointLight(0xffe8bd,1.4,13,1.5);flashlightFill.position.set(0,-.12,-.35);camera.add(flashlightFill);scene.add(camera);flashlightSpot.visible=flashOn;flashlightFill.visible=true;
+ // Visible first-person hand and sleeve, mounted to the camera like a classic survival-horror viewmodel.
+ handRig=new THREE.Group();let sleeve=new THREE.Mesh(new THREE.BoxGeometry(.28,.42,.32),mat(0x252b31));sleeve.position.set(.42,-.48,-.72);handRig.add(sleeve);let palm=new THREE.Mesh(new THREE.SphereGeometry(.115,12,10),mat(0xb58e78));palm.scale.set(1,.78,1.2);palm.position.set(.42,-.27,-.82);handRig.add(palm);for(let f=0;f<4;f++){let finger=new THREE.Mesh(new THREE.CapsuleGeometry(.027,.12,3,6),mat(0xb58e78));finger.position.set(.34+f*.052,-.34,-.91);finger.rotation.z=(f-1.5)*-.12;handRig.add(finger)}handRig.renderOrder=3;camera.add(handRig);
+ // Independent companions: each patrols its own maze route instead of following the player.
+ bots=[];let count=mode==='squad'?Number($('botCount').value)-1:0;for(let i=0;i<count;i++){let b=new THREE.Group();let bm=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.75,3,7),mat([0x526e7d,0x77634f,0x6b7480][i]));bm.position.y=.85;b.add(bm);let bh=new THREE.Mesh(new THREE.SphereGeometry(.22,8,7),mat(0xb4a99a));bh.position.y=1.48;b.add(bh);scene.add(b);let startCell=[1,1];let roam=pickBotRoamCell(startCell);b.position.set(player.x+(i+1)*1.1,0,player.z+(i%2?1.8:-1.8));b.userData={target:roam,think:Math.random()*2,pace:.8+Math.random()*.35,phase:i};bots.push(b)}
+ camera.position.set(player.x,1.65,player.z);colliders=colliders.filter(c=>true);memoriesFound=0;secretCount=0;hasKey=false;health=100;battery=100;interactables.forEach(o=>{if(o.userData.kind==='key')o.visible=true});$('memoryHud').textContent='MEMORIES 0 / 16';$('objective').textContent='FIND THE KEY · RECOVER 16 MEMORIES · REACH THE EXIT';$('stats').innerHTML=`LEVEL ${level} / 100<br>HEALTH 100<br>BATTERY 100%`;
+}
+function pickBotRoamCell(){let options=[];for(let z=1;z<mazeGrid.length-1;z++)for(let x=1;x<mazeGrid.length-1;x++)if(mazeGrid[z][x]===0)options.push([x,z]);let c=options[Math.floor(Math.random()*options.length)]||[1,1],cell=3,offset=(mazeGrid.length-1)*cell/2;return{x:c[0]*cell-offset,z:c[1]*cell-offset}}
+function drawMiniMap(){let c=$('miniMap');if(!c||!mazeGrid.length)return;let ctx=c.getContext('2d'),n=mazeGrid.length,w=c.width,cell=w/n;ctx.clearRect(0,0,w,w);ctx.fillStyle='#070a0d';ctx.fillRect(0,0,w,w);for(let z=0;z<n;z++)for(let x=0;x<n;x++){ctx.fillStyle=mazeGrid[z][x]?'#34383c':'#9a9b8c';ctx.fillRect(x*cell,z*cell,cell+.3,cell+.3)}let offset=(n-1)*1.5;function dot(wx,wz,color,r){let x=(wx+offset)/3*cell+cell/2,y=(wz+offset)/3*cell+cell/2;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}dot(exitCell.x,exitCell.z,'#d8b36a',3.3);for(let o of interactables){if(o.visible&&['key','memory','secret','battery'].includes(o.userData.kind))dot(o.position.x,o.position.z,o.userData.kind==='key'?'#ffe08a':o.userData.kind==='memory'?'#73d7e5':o.userData.kind==='secret'?'#e5a34c':'#a5d28b',1.8)}for(let b of bots)dot(b.position.x,b.position.z,'#e2c2a1',2.6);dot(player.x,player.z,'#ff4b55',3.8);ctx.strokeStyle='#c7b69a';ctx.lineWidth=1;ctx.strokeRect(.5,.5,w-1,w-1)}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}function collides(x,z){for(let c of colliders)if(Math.abs(x-c.x)<c.hw+.3&&Math.abs(z-c.z)<c.hd+.3)return true;return false}
+function nearest(){let best=null,bestScore=1e9;let dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);for(let o of interactables){if(!o.visible)continue;let p=o.getWorldPosition(new THREE.Vector3()),v=p.clone().sub(camera.position),d=v.length(),horizontal=Math.hypot(v.x,v.z),dot=dir.dot(v.normalize());if(horizontal<3.9&&Math.abs(p.y-camera.position.y)<2.2&&dot>-.12){let score=horizontal+(1-dot)*1.2;if(score<bestScore){best=o;bestScore=score}}}return best}
+
+function flash(t){$('message').textContent=t;clearTimeout(flash.timer);flash.timer=setTimeout(()=>$('message').textContent='',2300)}
+const memoryStories=[
+'Rain struck the windshield. You were driving toward the hospital, following a voice on the radio that knew your name.',
+'You woke in the back seat of an ambulance. The paramedic kept repeating: “You were the only one they found.”',
+'A photograph shows a small house with its front door open. You remember leaving it in a hurry, but not why.',
+'You signed a hospital form with a name that was not yours. The ink was still wet when the lights went out.',
+'An old voicemail says you called for help from inside the east wing. The call lasted exactly thirteen seconds.',
+'You remember a child holding your hand in the corridor. When you looked down again, your hand was empty.',
+'The house key in your pocket belongs to a place you have never visited. It is warm, as if someone just used it.',
+'A nurse whispered that the hospital had been closed for years. Behind her, every patient-room light switched on.',
+'You saw your own handwriting on the wall: “Do not let them take you downstairs.”',
+'The ambulance never reached the hospital entrance. The road simply ended, and the building stood beyond it.',
+'You remember the sound of four knocks from inside a locked room. Then a voice answered from behind you.',
+'A chart lists you as both patient and attending physician. Both signatures are identical.',
+'The house was yours once. Every family photograph has been turned face-down except one showing an empty chair.',
+'You were not brought here to recover. The staff were waiting for you to remember what happened.',
+'The final recording is your voice, calmly explaining that you chose to come back.',
+'Now you remember the door, the siren, and the thing that followed the ambulance. It never stopped following.'
+];
+function interact(){let o=nearest();if(!o){flash('Nothing within reach.');return}let k=o.userData.kind;if(k==='key'){hasKey=true;o.visible=false;flash('Exit key recovered. Find the door.')}else if(k==='memory'){memoriesFound++;o.visible=false;$('memoryHud').textContent=`MEMORIES ${memoriesFound} / 16`;$('memoryText').textContent=memoryStories[(o.userData.index-1)%memoryStories.length];$('memoryStory').style.display='block';clearTimeout(interact.storyTimer);interact.storyTimer=setTimeout(()=>$('memoryStory').style.display='none',6500);award('firstMemory','First Remembrance','You found a memory.');if(memoriesFound===16)award('allMemories','Whole Story','All 16 memories recovered this level.');flash('MEMORY '+memoriesFound+'/16 — A fragment of your past returns.')}else if(k==='secret'){secretCount++;o.visible=false;award('secret1','Not on the Map','You found a hidden secret.');if(secretCount>=5)award('secret5','Ward Explorer','Five secrets uncovered.');flash('Secret discovered!')}else if(k==='battery'){battery=Math.min(100,battery+30);o.visible=false;flash('Battery +30%.')}else if(k==='exit'){if(!hasKey){flash('The exit is locked. Find the key.')}else if(memoriesFound<16){flash('The exit wants all 16 memories. Keep searching.')}else completeLevel()}}
+function completeLevel(){if(mode==='career'){award('escape','I Made It Out','You escaped a level.');if(level>=10)award('level10','Ten Nights','Reached level 10.');if(level>=50)award('level50','Halfway Home','Reached level 50.');if(level>=100){award('level100','The Last Door','Completed all 100 levels.');finish(true);return}level++;mazeSize=Math.min(35,17+Math.floor((level-1)/7)*2);flash('Level cleared. The next ward is larger.');buildWorld()}else if(mode==='infinite'){runDepth++;level=runDepth;mazeSize=Math.min(39,17+Math.floor(runDepth/3)*2);buildWorld()}else finish(true)}
+function finish(win){stopAmbience();ended=true;$('end').style.display='flex';$('endingTitle').textContent=win?'YOU ESCAPED':'THE WARD KEPT YOU';$('endingText').textContent=win?`You survived ${mode==='infinite'?runDepth:level} levels and recovered ${memoriesFound} memories on your final level.`:`You reached level ${level}. Memories recovered this level: ${memoriesFound}/16. Secrets: ${secretCount}.`;}
+function hurt(){health=Math.max(0,health- (difficulty==='hard'?28:18));$('damage').style.opacity='.8';setTimeout(()=>$('damage').style.opacity='0',180);if(health<=0){if(mode==='infinite')award('infinite10','Still Breathing','You reached ten endless levels.');finish(false)}}
+function toggleFlash(){flashOn=!flashOn&&battery>0;flashlightSpot.visible=flashOn;$('flashlight').classList.toggle('active',flashOn);flash(flashOn?'Flashlight ON.':'Flashlight OFF.')}
+function update(dt){if(!started||ended||paused)return;let f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),speed=running?5.4:crouched?1.45:3.35;let ix=f.x*(-move.y)+r.x*move.x,iz=f.z*(-move.y)+r.z*move.x,ilen=Math.hypot(ix,iz)||1;ix=ix/ilen*Math.min(1,Math.hypot(move.x,move.y));iz=iz/ilen*Math.min(1,Math.hypot(move.x,move.y));let accel=1-Math.exp(-dt*9);moveVel.x+=(ix*speed-moveVel.x)*accel;moveVel.z+=(iz*speed-moveVel.z)*accel;let dx=moveVel.x*dt,dz=moveVel.z*dt;if(!collides(player.x+dx,player.z))player.x+=dx;else moveVel.x=0;if(!collides(player.x,player.z+dz))player.z+=dz;else moveVel.z=0;
+ if(!grounded){velY-=9.8*dt;camera.position.y+=velY*dt;if(camera.position.y<=(crouched?1.05:1.65)){camera.position.y=crouched?1.05:1.65;velY=0;grounded=true}}else camera.position.y+=( (crouched?1.05:1.65)-camera.position.y)*Math.min(1,dt*12);camera.position.x=player.x;camera.position.z=player.z;camera.rotation.set(pitch,yaw,0);let moving=Math.hypot(moveVel.x,moveVel.z);walkBob+=dt*(moving>0.12?9:2);if(handRig){handRig.position.y=Math.sin(walkBob)*Math.min(.018,moving*.004);handRig.rotation.z=Math.sin(walkBob*.5)*Math.min(.025,moving*.005)}
+ if(enemy&&mode!=='practice'){let d=Math.hypot(player.x-enemy.position.x,player.z-enemy.position.z);if(d<mazeSize*1.4)enemy.userData.active=true;if(enemy.userData.active){let a=Math.atan2(player.x-enemy.position.x,player.z-enemy.position.z);let ex=enemy.position.x+Math.sin(a)*enemy.userData.speed*dt,ez=enemy.position.z+Math.cos(a)*enemy.userData.speed*dt;if(!collides(ex,ez)){enemy.position.x=ex;enemy.position.z=ez}enemy.lookAt(player.x,1,player.z);if(d<1.2){hurt();enemy.position.set(exitCell.x,0,exitCell.z);}}}
+ bots.forEach((b,i)=>{let u=b.userData;u.think-=dt;if(!u.target||u.think<=0||Math.hypot(b.position.x-u.target.x,b.position.z-u.target.z)<.65){u.target=pickBotRoamCell([1,1]);u.think=4+Math.random()*6}let a=Math.atan2(u.target.x-b.position.x,u.target.z-b.position.z),step=u.pace*dt,ex=b.position.x+Math.sin(a)*step,ez=b.position.z+Math.cos(a)*step;if(!collides(ex,b.position.z))b.position.x=ex;else u.think=0;if(!collides(b.position.x,ez))b.position.z=ez;else u.think=0;b.lookAt(u.target.x,1,u.target.z)});
+ mapTick-=dt;if(mapTick<=0){drawMiniMap();mapTick=.16}
+ let o=nearest();$('hint').style.display=o?'block':'none';$('hint').textContent=o?`TAP USE — ${o.userData.kind.toUpperCase()}`:'';$('stats').innerHTML=`${mode==='infinite'?'DEPTH':'LEVEL'} ${level}${mode==='career'?' / 100':''}<br>HEALTH ${health}<br>BATTERY ${battery}%`;
+}
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);update(dt);if(renderer&&scene&&camera)renderer.render(scene,camera)}function jump(){if(grounded&&!crouched){grounded=false;velY=4.1}}function setCrouch(v){crouched=v;$('crouch').classList.toggle('active',v)}function setRun(v){running=v;$('run').classList.toggle('active',v)}
+function startGame(){mode=document.querySelector('[data-mode].selected')?.dataset.mode||'career';difficulty=$('difficulty').value;theme=$('mapTheme').value;pixelStyle=Number($('pixelStyle').value);quality=$('quality').value;lookSensitivity=Number($('sensitivity').value)*.001;level=1;runDepth=1;moveVel={x:0,z:0};mazeSize=25;ended=false;paused=false;started=true;$('start').style.display='none';$('end').style.display='none';$('pause').style.display='none';buildWorld();clock.start();startAmbience();flash('Find the brass key. Recover all 16 memories.');}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-mode]').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');$('botRow').style.display=b.dataset.mode==='squad'?'flex':'none'});$('botRow').style.display='none';$('begin').onclick=startGame;$('showAchievements').onclick=showAchievements;
+$('resume').onclick=()=>{paused=false;$('pause').style.display='none';clock.start()};$('backMenu').onclick=()=>{stopAmbience();paused=false;started=false;$('pause').style.display='none';$('start').style.display='flex';if(renderer){renderer.dispose();renderer=null}$('game').innerHTML=''};
+function pauseGame(){if(!started||ended)return;paused=true;$('pauseInfo').textContent=`Level ${level} · Memories ${memoriesFound}/16 · Secrets ${secretCount}`;$('pause').style.display='flex'}
+function bindHold(id,fn){let el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);fn(true)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>fn(false)))}bindHold('run',setRun);bindHold('crouch',setCrouch);$('jump').addEventListener('pointerdown',e=>{e.preventDefault();jump()});let lastUseAt=0;function useAction(e){e?.preventDefault?.();let now=performance.now();if(now-lastUseAt<280)return;lastUseAt=now;interact()}$('interact').addEventListener('pointerdown',useAction);$('interact').addEventListener('click',useAction);$('flashlight').addEventListener('pointerdown',e=>{e.preventDefault();toggleFlash()});
+const base=$('stickBase'),stick=$('stick');base.addEventListener('pointerdown',e=>{e.preventDefault();joyId=e.pointerId;base.setPointerCapture(joyId);joyMove(e)});base.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});function joyMove(e){let r=base.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),max=48;if(len>max){dx=dx/len*max;dy=dy/len*max}stick.style.transform=`translate(${dx}px,${dy}px)`;move.x=dx/max;move.y=dy/max}function joyEnd(e){if(e.pointerId===joyId){joyId=null;move.x=move.y=0;stick.style.transform='translate(0,0)'}}['pointerup','pointercancel','lostpointercapture'].forEach(ev=>base.addEventListener(ev,joyEnd));
+const look=$('look');look.addEventListener('pointerdown',e=>{lookId=e.pointerId;lastLook={x:e.clientX,y:e.clientY};look.setPointerCapture(lookId)});look.addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;let dx=e.clientX-lastLook.x,dy=e.clientY-lastLook.y;lastLook={x:e.clientX,y:e.clientY};yaw-=dx*lookSensitivity;pitch=clamp(pitch-dy*lookSensitivity*.7,-1.25,1.25)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>look.addEventListener(ev,e=>{if(e.pointerId===lookId)lookId=null}));
+addEventListener('keydown',e=>{if(e.code==='Escape'){pauseGame();return}if(e.code==='KeyW')move.y=-1;if(e.code==='KeyS')move.y=1;if(e.code==='KeyA')move.x=-1;if(e.code==='KeyD')move.x=1;if(e.code==='Space')jump();if(e.code==='ShiftLeft')setRun(true);if(e.code==='ControlLeft')setCrouch(true);if(e.code==='KeyE')interact();if(e.code==='KeyF')toggleFlash()});addEventListener('keyup',e=>{if(['KeyW','KeyS'].includes(e.code))move.y=0;if(['KeyA','KeyD'].includes(e.code))move.x=0;if(e.code==='ShiftLeft')setRun(false);if(e.code==='ControlLeft')setCrouch(false)});
+addEventListener('resize',()=>{if(!camera||!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+clock=new THREE.Clock();animate();
+</script></body></html>
