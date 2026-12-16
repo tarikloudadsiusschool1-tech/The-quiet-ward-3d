@@ -21,3 +21,14 @@ Important:
 - The generated texture/audio library is included locally in the APK project.
 - The 4K texture variants are not loaded on typical mobile screens to protect memory and performance.
 - A release-ready Google Play build still needs testing, signing and an Android App Bundle (AAB).
+
+
+UPDATE NOTES — 16 DEC 2026
+- Added five user-supplied monochrome horror images for unpredictable main-menu flashes.
+- Added a Leave control during gameplay and main-menu return from the end screen.
+- Moved the exit to a reachable doorway on the edge of the generated floor and opened the wall cell behind it.
+- The exit now blocks movement until the brass key and all 16 memories are collected.
+- Key placement is randomized farther from spawn; secrets are smaller, dimmer, and less obvious.
+- Improved the pursuer silhouette with elongated arms and claws.
+- Added a multiplayer server-address panel, but public Create/Join matchmaking still requires a deployed online server backend; the UI clearly reports that limitation.
+- Fixed the iOS workflow's generated Info.plist setting and app bundle path to match PRODUCT_NAME.

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://tarikloudadsiusschool1-tech.github.io/The-quiet-ward-3d/sitemap.xml

@@ -35,7 +35,7 @@ jobs:
       - name: Package unsigned IPA for eSign
         run: |
           mkdir -p Payload
-          cp -R ios/build/Build/Products/Release-iphoneos/QuietWard.app Payload/
+          cp -R "ios/build/Build/Products/Release-iphoneos/THE QUIET WARD 3D.app" Payload/
           /usr/bin/zip -qry The-Quiet-Ward-3D-eSign.ipa Payload
 
       - name: Upload IPA
