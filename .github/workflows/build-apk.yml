@@ -26,23 +26,27 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Accept Android SDK licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+        run: yes | sdkmanager --licenses || true
 
       - name: Install Android SDK components
-        run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
-      - name: Build installable debug APK
+      - name: Build APK
         working-directory: android
         run: gradle --no-daemon clean assembleDebug
 
-      - name: Name APK for release
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk The-Quiet-Ward-3D.apk
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk THE-QUIET-WARD-3D.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: The-Quiet-Ward-3D
-          path: The-Quiet-Ward-3D.apk
+          name: THE-QUIET-WARD-3D-APK
+          path: THE-QUIET-WARD-3D.apk
           if-no-files-found: error
           retention-days: 14
