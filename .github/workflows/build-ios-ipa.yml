@@ -1,0 +1,47 @@
+name: Build THE QUIET WARD 3D iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ios/**'
+      - 'android/app/src/main/assets/**'
+      - '.github/workflows/build-ios-ipa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Copy game files into iOS app
+        run: cp -R android/app/src/main/assets ios/GameAssets
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build unsigned iOS app
+        working-directory: ios
+        run: xcodebuild -project QuietWard.xcodeproj -scheme QuietWard -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+
+      - name: Package unsigned IPA for eSign
+        run: |
+          mkdir -p Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/QuietWard.app Payload/
+          /usr/bin/zip -qry The-Quiet-Ward-3D-eSign.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: The-Quiet-Ward-3D-eSign-IPA
+          path: The-Quiet-Ward-3D-eSign.ipa
+          if-no-files-found: error
+          retention-days: 14
