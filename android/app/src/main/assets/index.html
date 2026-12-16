@@ -85,6 +85,9 @@ function surfaceSet(name,repeatX=3,repeatY=3){
  map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(repeatX,repeatY);map.colorSpace=THREE.SRGBColorSpace;
  const normal=textureLoader.load('textures/'+name+hi+'_normal.jpg');normal.wrapS=normal.wrapT=THREE.RepeatWrapping;normal.repeat.set(repeatX,repeatY);
  const rough=textureLoader.load('textures/'+name+hi+'_roughness.jpg');rough.wrapS=rough.wrapT=THREE.RepeatWrapping;rough.repeat.set(repeatX,repeatY);
+ // Keep texture filtering modest on phones/tablets to reduce GPU memory bandwidth.
+ const maxAniso=(renderer&&renderer.capabilities)?Math.min(2,renderer.capabilities.getMaxAnisotropy()):1;
+ map.anisotropy=normal.anisotropy=rough.anisotropy=maxAniso;
  return {map,normalMap:normal,roughnessMap:rough,roughness:.94};
 }
 let ambienceAudio=null,pipeAudio=null;
@@ -132,7 +135,13 @@ function addPickup(x,z,kind,index=0){let group=new THREE.Group();let color=kind=
 function buildWorld(){
  colliders=[];interactables=[];memories=[];secrets=[];bots=[];if(renderer){renderer.dispose();renderer=null}$('game').innerHTML='';
  scene=new THREE.Scene();let themeColor={hospital:0x10151a,house:0x17100d,ward:0x10151a,basement:0x0b171a,asylum:0x180e0e,lab:0x0d1721,morgue:0x101719,chapel:0x190f16,tunnels:0x101314,children:0x1b1019}[theme];scene.background=new THREE.Color(themeColor);scene.fog=new THREE.FogExp2(themeColor,difficulty==='hard'?.052:difficulty==='normal'?.036:.024);
- camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.08,160);camera.rotation.order='YXZ';let pix=quality==='low'?.65:quality==='high'?1.5:1;renderer=new THREE.WebGLRenderer({antialias:quality==='high',powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio*pix,pixelStyle===8?0.65:1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;$('game').innerHTML='';$('game').appendChild(renderer.domElement);
+ camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.08,160);camera.rotation.order='YXZ';
+ const mobileDevice=matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad/i.test(navigator.userAgent);
+ // Lower render resolution on mobile: this is the biggest safe GPU-load reduction.
+ const pixelScale=quality==='low'?.62:quality==='high'?(mobileDevice?1.0:1.25):(mobileDevice?.82:1.0);
+ const pixelCap=pixelStyle===8?.65:(mobileDevice?1.0:1.5);
+ renderer=new THREE.WebGLRenderer({antialias:quality==='high'&&!mobileDevice,powerPreference:'high-performance',alpha:false,stencil:false,depth:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio*pixelScale,pixelCap));renderer.setSize(innerWidth,innerHeight,false);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;$('game').innerHTML='';$('game').appendChild(renderer.domElement);
  scene.add(new THREE.HemisphereLight(0x71808d,0x24201e,.28));scene.add(new THREE.AmbientLight(0xffffff,.16));let dl=new THREE.DirectionalLight(0x8995a2,.18);dl.position.set(-3,8,5);scene.add(dl);
  wallMat=mat(wallMats[theme]||0x343b40);floorMat=mat(theme==='basement'?0x182326:theme==='house'?0x29201b:0x202529);ceilingMat=mat(0x11171b);darkMat=mat(0x090d11);keyMat=mat(0xd2ad55,.3,.7);doorMat=mat(0x443b35);
  const wallSurface=surfaceSet(theme==='house'?'house_wallpaper':(['basement','tunnels'].includes(theme)?'dirty_concrete':'hospital_wall'),2,2);
@@ -239,6 +248,6 @@ function bindHold(id,fn){let el=$(id);el.addEventListener('pointerdown',e=>{e.pr
 const base=$('stickBase'),stick=$('stick');base.addEventListener('pointerdown',e=>{e.preventDefault();joyId=e.pointerId;base.setPointerCapture(joyId);joyMove(e)});base.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});function joyMove(e){let r=base.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),max=48;if(len>max){dx=dx/len*max;dy=dy/len*max}stick.style.transform=`translate(${dx}px,${dy}px)`;move.x=dx/max;move.y=dy/max}function joyEnd(e){if(e.pointerId===joyId){joyId=null;move.x=move.y=0;stick.style.transform='translate(0,0)'}}['pointerup','pointercancel','lostpointercapture'].forEach(ev=>base.addEventListener(ev,joyEnd));
 const look=$('look');look.addEventListener('pointerdown',e=>{lookId=e.pointerId;lastLook={x:e.clientX,y:e.clientY};look.setPointerCapture(lookId)});look.addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;let dx=e.clientX-lastLook.x,dy=e.clientY-lastLook.y;lastLook={x:e.clientX,y:e.clientY};yaw-=dx*lookSensitivity;pitch=clamp(pitch-dy*lookSensitivity*.7,-1.25,1.25)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>look.addEventListener(ev,e=>{if(e.pointerId===lookId)lookId=null}));
 addEventListener('keydown',e=>{if(e.code==='Escape'){pauseGame();return}if(e.code==='KeyW')move.y=-1;if(e.code==='KeyS')move.y=1;if(e.code==='KeyA')move.x=-1;if(e.code==='KeyD')move.x=1;if(e.code==='Space')jump();if(e.code==='ShiftLeft')setRun(true);if(e.code==='ControlLeft')setCrouch(true);if(e.code==='KeyE')interact();if(e.code==='KeyF')toggleFlash()});addEventListener('keyup',e=>{if(['KeyW','KeyS'].includes(e.code))move.y=0;if(['KeyA','KeyD'].includes(e.code))move.x=0;if(e.code==='ShiftLeft')setRun(false);if(e.code==='ControlLeft')setCrouch(false)});
-addEventListener('resize',()=>{if(!camera||!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+addEventListener('resize',()=>{if(!camera||!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)});
 clock=new THREE.Clock();animate();
 </script></body></html>
