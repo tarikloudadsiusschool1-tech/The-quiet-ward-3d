@@ -32,3 +32,12 @@ UPDATE NOTES — 16 DEC 2026
 - Improved the pursuer silhouette with elongated arms and claws.
 - Added a multiplayer server-address panel, but public Create/Join matchmaking still requires a deployed online server backend; the UI clearly reports that limitation.
 - Fixed the iOS workflow's generated Info.plist setting and app bundle path to match PRODUCT_NAME.
+
+
+UPDATE — HORROR EXPANSION
+- Expanded each generated floor to 31 x 31 cells with randomized extra passages and mirrored layouts.
+- Increased collectible story fragments to 60 per level and secrets to 12, including four concealed wall caches.
+- Reworked the pursuer into a taller, multi-part creature with animated arms, glowing eyes, pursuit steering and proximity scare sequences.
+- Removed the blocking Leave confirmation so the in-game Leave control returns directly to the menu on mobile WebViews.
+- Corrected XcodeGen iOS target settings nesting and synchronized game assets.
+- These changes are source updates; Android, Windows and iOS builds still need to complete in GitHub Actions and be tested on real devices.

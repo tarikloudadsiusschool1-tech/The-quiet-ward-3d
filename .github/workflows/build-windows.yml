@@ -1,6 +1,8 @@
 name: Build THE QUIET WARD 3D Windows EXE
 on:
   workflow_dispatch:
+  push:
+    branches: [ main ]
 jobs:
   windows:
     runs-on: windows-latest

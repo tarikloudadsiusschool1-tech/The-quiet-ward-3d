@@ -152,15 +152,17 @@ function award(id,title,desc){if(achievements[id])return;achievements[id]=true;l
 function showAchievements(){let names={firstMemory:'First Remembrance',allMemories:'Whole Story',secret1:'Not on the Map',secret5:'Ward Explorer',escape:'I Made It Out',level10:'Ten Nights',level50:'Halfway Home',level100:'The Last Door',infinite10:'Still Breathing'};let got=Object.keys(achievements).filter(k=>achievements[k]).length;alert('ACHIEVEMENTS  '+got+'/'+Object.keys(names).length+'\n\n'+Object.entries(names).map(([k,v])=>(achievements[k]?'✓ ':'○ ')+v).join('\n'))}
 function makeMaze(n){let g=Array.from({length:n},()=>Array(n).fill(1));function carve(x,z){g[z][x]=0;let dirs=[[2,0],[-2,0],[0,2],[0,-2]].sort(()=>Math.random()-.5);for(let [dx,dz] of dirs){let nx=x+dx,nz=z+dz;if(nx>0&&nz>0&&nx<n-1&&nz<n-1&&g[nz][nx]){g[z+dz/2][x+dx/2]=0;carve(nx,nz)}}}carve(1,1);return g}
 function makeBuildingPlan(n){
- // Four large rooms connected by a broad cross-shaped corridor: no maze dead-end carving.
+ // Broad connected building plan with four large wings and a central cross.
  let g=Array.from({length:n},()=>Array(n).fill(1));
+ const c=(n-1)>>1, lo=2, hi=n-3;
  function room(x1,z1,x2,z2){for(let z=z1;z<=z2;z++)for(let x=x1;x<=x2;x++)g[z][x]=0}
  function hall(x1,z1,x2,z2){for(let z=Math.min(z1,z2);z<=Math.max(z1,z2);z++)for(let x=Math.min(x1,x2);x<=Math.max(x1,x2);x++)g[z][x]=0}
- room(2,2,9,9);room(15,2,22,9);room(2,15,9,22);room(15,15,22,22);
- hall(11,1,13,23);hall(1,11,23,13);hall(1,1,1,12);
- hall(5,5,12,5);hall(19,5,12,5);hall(5,19,12,19);hall(19,19,12,19);
- // Door openings and small alcoves make the plan read as a building rather than a grid.
- hall(9,5,11,5);hall(13,5,15,5);hall(9,19,11,19);hall(13,19,15,19);
+ room(lo,lo,c-3,c-3);room(c+3,lo,hi,c-3);room(lo,c+3,c-3,hi);room(c+3,c+3,hi,hi);
+ hall(c-1,1,c+1,n-2);hall(1,c-1,n-2,c+1);
+ hall(c-3,c-3,c+3,c-3);hall(c-3,c+3,c+3,c+3);
+ hall(c-3,c-3,c-3,c+3);hall(c+3,c-3,c+3,c+3);
+ // Ensure both spawn and exit wings connect to the central hall.
+ hall(1,1,c,c);hall(c,c,n-2,n-3);
  return g;
 }
 function addBuildingFurniture(cell,offset){
@@ -194,10 +196,29 @@ function buildWorld(){
  const ceilingSurface=surfaceSet('ceiling_plaster',5,5);
  Object.assign(wallMat,wallSurface);Object.assign(floorMat,floorSurface);Object.assign(ceilingMat,ceilingSurface);
  wallMat.needsUpdate=floorMat.needsUpdate=ceilingMat.needsUpdate=true;
- let n=25,cell=3,offset=(n-1)*cell/2;mazeSize=n;mazeGrid=makeBuildingPlan(n);mazeGrid[1][1]=0;mazeGrid[22][23]=0;mazeGrid[23][23]=0;mazeGrid[24][22]=0;player={x:-offset+cell,z:-offset+cell};exitCell={x:offset-cell/2,z:offset-2*cell};
+ let n=31,cell=3,offset=(n-1)*cell/2;mazeSize=n;mazeGrid=makeBuildingPlan(n);
+ // Randomized extra passages and side rooms make each run/layout less predictable.
+ for(let k=0;k<18;k++){
+   const vertical=Math.random()<.5, lane=3+Math.floor(Math.random()*25), start=3+Math.floor(Math.random()*20), len=2+Math.floor(Math.random()*5);
+   for(let j=0;j<len;j++){const x=vertical?lane:start+j,z=vertical?start+j:lane;if(x>1&&z>1&&x<n-1&&z<n-1)mazeGrid[z][x]=0}
+ }
+ // Randomly mirror the floor plan between runs.
+ if(Math.random()<.5)mazeGrid=mazeGrid.map(row=>row.slice().reverse());
+ if(Math.random()<.5)mazeGrid=mazeGrid.slice().reverse();
+ mazeGrid[1][1]=0;mazeGrid[n-3][n-2]=0;mazeGrid[n-2][n-2]=0;mazeGrid[n-1][n-3]=0;mazeGrid[n-2][n-2]=0;mazeGrid[n-3][n-2]=0;player={x:-offset+cell,z:-offset+cell};exitCell={x:(n-2)*cell-offset,z:(n-3)*cell-offset};
  addBox(0,-.22,0,n*cell,.4,n*cell,floorMat,false);addBox(0,3.2,0,n*cell,.3,n*cell,ceilingMat,false);
  for(let z=0;z<n;z++)for(let x=0;x<n;x++){let wx=x*cell-offset,wz=z*cell-offset;if(mazeGrid[z][x])addBox(wx,1.5,wz,cell,3,cell,wallMat,true);else if(Math.random()<(quality==='tab'?.025:.075)){let l=new THREE.PointLight(theme==='lab'?0x8fbbe5:theme==='house'?0xe0a36a:0xc7d9e8,theme==='house'?.65:1.2,theme==='house'?6:8);l.position.set(wx,2.55,wz);scene.add(l)}}
  addBuildingFurniture(cell,offset);
+ // Stylized horror dressing: dried blood smears and hand-like marks on selected floors/walls.
+ const stainMat=new THREE.MeshBasicMaterial({color:0x3a080b,transparent:true,opacity:.48,depthWrite:false});
+ for(let k=0;k<Math.min(22,Math.floor(n*.7));k++){
+   const x=3+Math.floor(Math.random()*(n-6)),z=3+Math.floor(Math.random()*(n-6));
+   if(mazeGrid[z]?.[x]===0&&Math.hypot(x-1,z-1)>5){
+     const stain=new THREE.Mesh(new THREE.CircleGeometry(.22+Math.random()*.42,7),stainMat);
+     stain.rotation.x=-Math.PI/2;stain.position.set(x*cell-offset,.012,z*cell-offset);stain.scale.y=.35+Math.random()*.6;scene.add(stain);
+   }
+ }
+
  // Room dressing: bedside lockers, IV stands, chairs, house dressers and wall lamps.
  function addChair(x,z,woodMode=false){
   const frame=mat(woodMode?0x493326:0x343a3e,.82,.18),seat=mat(woodMode?0x4b3530:0x59636a);
@@ -235,16 +256,36 @@ function buildWorld(){
  let exit=addBox(exitCell.x,1.25,exitCell.z,.25,2.5,1.5,doorMat,false);exit.userData={kind:'exit'};interactables.push(exit);
  let exitBlocker={x:exitCell.x,z:exitCell.z,hw:.18,hd:.82};colliders.push(exitBlocker);exit.userData.blocker=exitBlocker;
  // Select a key from the far half of the building so it cannot spawn beside the player or exit.
- let floors=[];for(let z=1;z<n-1;z++)for(let x=1;x<n-1;x++)if(!mazeGrid[z][x]&&!(x===1&&z===1)&&!(x===23&&z===22))floors.push([x,z]);
- const farKeys=floors.filter(c=>Math.hypot(c[0]-1,c[1]-1)>13&&Math.hypot(c[0]-23,c[1]-22)>4);
+ let floors=[];for(let z=1;z<n-1;z++)for(let x=1;x<n-1;x++)if(!mazeGrid[z][x]&&!(x===1&&z===1)&&!(x===n-2&&z===n-3))floors.push([x,z]);
+ const farKeys=floors.filter(c=>Math.hypot(c[0]-1,c[1]-1)>13&&Math.hypot(c[0]-(n-2),c[1]-(n-3))>4);
  const keyPool=farKeys.length?farKeys:floors;let keyCell=keyPool[Math.floor(Math.random()*keyPool.length)];
  floors=floors.filter(c=>!(c[0]===keyCell[0]&&c[1]===keyCell[1]));floors.sort(()=>Math.random()-.5);
- for(let i=0;i<16;i++){let c=floors[i];addPickup(c[0]*cell-offset,c[1]*cell-offset,'memory',i+1)}
- for(let i=0;i<Math.min(7,Math.floor(n/3));i++){let c=floors[16+i];if(c)addPickup(c[0]*cell-offset,c[1]*cell-offset,'secret',i+1)}
+ for(let i=0;i<60;i++){let c=floors[i];if(c)addPickup(c[0]*cell-offset,c[1]*cell-offset,'memory',i+1)}
+ for(let i=0;i<8;i++){let c=floors[60+i];if(c)addPickup(c[0]*cell-offset,c[1]*cell-offset,'secret',i+1)}
+ // Four invisible wall-cache secrets: discover them by searching suspicious wall sections.
+ let hiddenWalls=[];
+ for(let z=2;z<n-2;z+=3)for(let x=2;x<n-2;x+=3)if(mazeGrid[z][x]===1&&hiddenWalls.length<4)hiddenWalls.push([x,z]);
+ hiddenWalls.forEach(([x,z],i)=>{let h=addPickup(x*cell-offset,z*cell-offset,'secret',9+i);h.visible=false;h.userData.hidden=true});
  for(let i=0;i<Math.min(4,Math.floor(n/5));i++){let c=floors[24+i*2];if(c)addPickup(c[0]*cell-offset,c[1]*cell-offset,'battery')} 
  addPickup(keyCell[0]*cell-offset,keyCell[1]*cell-offset,'key');
  // Horror pursuer, disabled in free explore.
- enemy=new THREE.Group();let eb=new THREE.Mesh(new THREE.CapsuleGeometry(.34,1.05,4,7),darkMat);eb.position.y=1;eb.scale.set(.82,1.12,.72);enemy.add(eb);let eh=new THREE.Mesh(new THREE.SphereGeometry(.31,10,8),mat(0xaaa39a,.95));eh.position.y=1.82;enemy.add(eh);let jaw=new THREE.Mesh(new THREE.BoxGeometry(.3,.12,.16),mat(0x171416));jaw.position.set(0,1.68,-.23);enemy.add(jaw);for(let side of [-1,1]){let eye=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),mat(0xd91d27));eye.position.set(side*.12,1.86,-.255);enemy.add(eye);let arm=new THREE.Mesh(new THREE.CapsuleGeometry(.095,.72,3,6),darkMat);arm.position.set(side*.43,1.02,-.02);arm.rotation.z=side*-.18;enemy.add(arm);let claw=new THREE.Mesh(new THREE.ConeGeometry(.07,.25,5),mat(0xaaa39a));claw.position.set(side*.46,.55,-.05);claw.rotation.x=Math.PI;enemy.add(claw)}enemy.position.set(exitCell.x-cell,0,exitCell.z);enemy.userData={active:false,speed:(difficulty==='easy'?.65:difficulty==='hard'?1.8:1.05)+level*.008};scene.add(enemy);
+ enemy=new THREE.Group();
+ const hideSkin=new THREE.MeshStandardMaterial({color:0x090608,roughness:.98});
+ const rawSkin=new THREE.MeshStandardMaterial({color:0x241316,roughness:.9});
+ const bone=new THREE.MeshStandardMaterial({color:0xc8b8a7,roughness:.82});
+ const eyeMat=new THREE.MeshStandardMaterial({color:0xff1717,emissive:0xff0011,emissiveIntensity:3});
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.43,1.12,5,9),hideSkin);torso.position.y=1.35;torso.scale.set(.78,1.15,.68);enemy.add(torso);
+ const rib=new THREE.Mesh(new THREE.BoxGeometry(.54,.68,.28),rawSkin);rib.position.set(0,1.36,-.25);enemy.add(rib);
+ const skull=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),hideSkin);skull.position.set(0,2.27,-.08);skull.scale.set(.82,1.18,.82);enemy.add(skull);
+ const jaw=new THREE.Mesh(new THREE.BoxGeometry(.36,.18,.25),rawSkin);jaw.position.set(0,2.02,-.31);enemy.add(jaw);
+ for(let side of [-1,1]){
+   const eye=new THREE.Mesh(new THREE.SphereGeometry(.075,10,8),eyeMat);eye.position.set(side*.13,2.3,-.36);enemy.add(eye);
+   const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.95,4,7),hideSkin);arm.position.set(side*.55,1.23,-.03);arm.rotation.z=side*-.24;arm.name='arm'+side;enemy.add(arm);
+   for(let c=0;c<3;c++){const claw=new THREE.Mesh(new THREE.ConeGeometry(.055,.34,6),bone);claw.position.set(side*(.67+c*.045),.62,-.12+c*.12);claw.rotation.x=Math.PI;claw.rotation.z=side*.12;enemy.add(claw)}
+   const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.17,.62,4,7),hideSkin);leg.position.set(side*.2,.38,.02);enemy.add(leg);
+ }
+ enemy.userData={active:false,speed:(difficulty==='easy'?.78:difficulty==='hard'?2.05:1.25)+level*.012,anim:0,scareCooldown:0};
+ enemy.position.set(exitCell.x-cell,0,exitCell.z);scene.add(enemy);
  flashlightSpot=new THREE.SpotLight(0xffedc4,240,48,Math.PI/3,.5,1);flashlightSpot.position.set(0,-.04,0);flashlightSpot.target.position.set(0,-.08,-1);camera.add(flashlightSpot);camera.add(flashlightSpot.target);flashlightFill=new THREE.PointLight(0xffe8bd,1.4,13,1.5);flashlightFill.position.set(0,-.12,-.35);camera.add(flashlightFill);scene.add(camera);flashlightSpot.visible=flashOn;flashlightFill.visible=true;
  // Visible first-person hand and sleeve, mounted to the camera like a classic survival-horror viewmodel.
  handRig=new THREE.Group();let sleeve=new THREE.Mesh(new THREE.BoxGeometry(.28,.42,.32),mat(0x252b31));sleeve.position.set(.42,-.48,-.72);handRig.add(sleeve);let palm=new THREE.Mesh(new THREE.SphereGeometry(.115,12,10),mat(0xb58e78));palm.scale.set(1,.78,1.2);palm.position.set(.42,-.27,-.82);handRig.add(palm);for(let f=0;f<4;f++){let finger=new THREE.Mesh(new THREE.CapsuleGeometry(.027,.12,3,6),mat(0xb58e78));finger.position.set(.34+f*.052,-.34,-.91);finger.rotation.z=(f-1.5)*-.12;handRig.add(finger)}handRig.renderOrder=3;camera.add(handRig);
@@ -255,7 +296,7 @@ function buildWorld(){
 function pickBotRoamCell(){let options=[];for(let z=1;z<mazeGrid.length-1;z++)for(let x=1;x<mazeGrid.length-1;x++)if(mazeGrid[z][x]===0)options.push([x,z]);let c=options[Math.floor(Math.random()*options.length)]||[1,1],cell=3,offset=(mazeGrid.length-1)*cell/2;return{x:c[0]*cell-offset,z:c[1]*cell-offset}}
 function drawMiniMap(){let c=$('miniMap');if(!c||!mazeGrid.length)return;let ctx=c.getContext('2d'),n=mazeGrid.length,w=c.width,cell=w/n;ctx.clearRect(0,0,w,w);ctx.fillStyle='#070a0d';ctx.fillRect(0,0,w,w);for(let z=0;z<n;z++)for(let x=0;x<n;x++){ctx.fillStyle=mazeGrid[z][x]?'#34383c':'#9a9b8c';ctx.fillRect(x*cell,z*cell,cell+.3,cell+.3)}let offset=(n-1)*1.5;function dot(wx,wz,color,r){let x=clamp((wx+offset)/3*cell+cell/2,4,w-4),y=clamp((wz+offset)/3*cell+cell/2,4,w-4);ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}dot(exitCell.x,exitCell.z,'#d8b36a',3.3);for(let o of interactables){if(o.visible&&['key','memory','secret','battery'].includes(o.userData.kind))dot(o.position.x,o.position.z,o.userData.kind==='key'?'#ffe08a':o.userData.kind==='memory'?'#73d7e5':o.userData.kind==='secret'?'#e5a34c':'#a5d28b',1.8)}for(let b of bots)dot(b.position.x,b.position.z,'#e2c2a1',2.6);dot(player.x,player.z,'#ff4b55',3.8);ctx.strokeStyle='#c7b69a';ctx.lineWidth=1;ctx.strokeRect(.5,.5,w-1,w-1)}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v))}function collides(x,z){for(let c of colliders)if(Math.abs(x-c.x)<c.hw+.3&&Math.abs(z-c.z)<c.hd+.3)return true;return false}
-function nearest(){let best=null,bestScore=1e9;let dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);for(let o of interactables){if(!o.visible)continue;let p=o.getWorldPosition(new THREE.Vector3()),v=p.clone().sub(camera.position),d=v.length(),horizontal=Math.hypot(v.x,v.z),dot=dir.dot(v.normalize());if(horizontal<3.9&&Math.abs(p.y-camera.position.y)<2.2&&dot>-.12){let score=horizontal+(1-dot)*1.2;if(score<bestScore){best=o;bestScore=score}}}return best}
+function nearest(){let best=null,bestScore=1e9;let dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);for(let o of interactables){if(!o.visible&&!o.userData.hidden)continue;let p=o.getWorldPosition(new THREE.Vector3()),v=p.clone().sub(camera.position),d=v.length(),horizontal=Math.hypot(v.x,v.z),dot=dir.dot(v.normalize());if(horizontal<3.9&&Math.abs(p.y-camera.position.y)<2.2&&dot>-.12){let score=horizontal+(1-dot)*1.2;if(score<bestScore){best=o;bestScore=score}}}return best}
 
 function flash(t){$('message').textContent=t;clearTimeout(flash.timer);flash.timer=setTimeout(()=>$('message').textContent='',2300)}
 const memoryStories=[
@@ -274,22 +315,90 @@ const memoryStories=[
 'The house was yours once. Every family photograph has been turned face-down except one showing an empty chair.',
 'You were not brought here to recover. The staff were waiting for you to remember what happened.',
 'The final recording is your voice, calmly explaining that you chose to come back.',
-'Now you remember the door, the siren, and the thing that followed the ambulance. It never stopped following.'
-];
-function interact(){let o=nearest();if(!o){flash('Nothing within reach.');return}let k=o.userData.kind;if(k==='key'){hasKey=true;o.visible=false;flash('Exit key recovered. Find the door.')}else if(k==='memory'){memoriesFound++;o.visible=false;$('memoryHud').textContent=`MEMORIES ${memoriesFound} / 16`;$('memoryText').textContent=memoryStories[(o.userData.index-1)%memoryStories.length];$('memoryStory').style.display='block';clearTimeout(interact.storyTimer);interact.storyTimer=setTimeout(()=>$('memoryStory').style.display='none',6500);award('firstMemory','First Remembrance','You found a memory.');if(memoriesFound===16)award('allMemories','Whole Story','All 16 memories recovered this level.');flash('MEMORY '+memoriesFound+'/16 — A fragment of your past returns.')}else if(k==='secret'){secretCount++;o.visible=false;award('secret1','Not on the Map','You found a hidden secret.');if(secretCount>=5)award('secret5','Ward Explorer','Five secrets uncovered.');flash('Secret discovered!')}else if(k==='battery'){battery=Math.min(100,battery+30);o.visible=false;flash('Battery +30%.')}else if(k==='exit'){if(!hasKey){flash('THE DOOR IS LOCKED. Find the brass key.')}else if(memoriesFound<16){flash(`THE DOOR REMAINS SEALED. Memories ${memoriesFound}/16.`)}else{if(o.userData.blocker){colliders=colliders.filter(c=>c!==o.userData.blocker);o.userData.blocker=null}o.rotation.y=Math.PI/2;flash('The lock turns. The door opens...');setTimeout(()=>{if(started&&!ended)completeLevel()},650)}}}
+'Now you remember the door, the siren, and the thing that followed the ambulance. It never stopped following.',
+"The ward clock stopped at 3:17. Every clock in the building shows the same minute.",
+"You found a child's drawing of a tall figure standing behind your bed. The figure has your face.",
+"The nurse's station phone rang once. The caller whispered your room number, then began to breathe.",
+"A corridor sign points to a floor that does not exist on any hospital plan.",
+"You remember hiding beneath a kitchen table while someone slowly counted the people in the house.",
+"The discharge papers are dated tomorrow. Your signature is already at the bottom.",
+"A security tape shows you entering the building. It never shows you leaving the room.",
+"Someone scratched your name into the underside of a bed frame. The carving is fresh.",
+"The elevator opened on a dark hallway. You heard your own footsteps walking away before you moved.",
+"A voice behind the wall asked you to turn off the flashlight. It knew how much battery remained.",
+"The patient in room 12 had no reflection in the glass. The bed was warm after the room was empty.",
+"You remember a lullaby from childhood. Tonight, it is coming from the ventilation shaft.",
+"The old intercom announced visiting hours. A second voice answered: 'There are no visitors left.'",
+"A muddy handprint appeared on the inside of a locked window.",
+"You were told never to open the linen closet. Something inside has been knocking for years.",
+"The hospital map has a red route drawn in your handwriting. It ends at a blank wall.",
+"A photograph of the staff shows one extra person. The face has been scratched away.",
+"You woke with dust on your shoes and soil beneath your fingernails.",
+"The basement generator was running before the power failed. Someone switched it on from below.",
+"A child's voice counted to sixty. At the end, every light in the hall went out.",
+"The mirror showed the room behind you, but not the thing standing beside your shoulder.",
+"You remember a door closing. The sound came from inside your chest.",
+"The ward's patient list includes a name crossed out so many times the paper tore.",
+"A red emergency light blinked in a room with no electrical wiring.",
+"You found a key taped beneath a chair. The label reads: 'Not the exit.'",
+"The night guard said the footsteps always stop when you look directly at them.",
+"An empty wheelchair rolled down the corridor and stopped outside your room.",
+"The radio played a weather report from the day you disappeared.",
+"You remember the smell of wet earth in a room with sealed windows.",
+"The intercom called your name, then corrected itself and called you 'Doctor'.",
+"A locked cabinet contains dozens of identical photographs of the same empty hallway.",
+"Someone left a warm cup of tea beside your bed. The security log says the room was empty.",
+"You heard scratching from inside the ceiling. It followed you from room to room.",
+"The emergency exit sign points toward the room where you first woke up.",
+"A nurse wrote 'DON'T TRUST THE QUIET' across the back of your wristband.",
+"You remember a family portrait. In every version, one person is standing closer to the camera.",
+"The floor plan has a room drawn behind the operating theatre. There is no door to it.",
+"A distant bell rang, followed by the sound of a bed being dragged across tile.",
+"You found a voice recorder full of silence. At the end, someone says 'I can see you.'",
+"The thing in the corridor used to wear a hospital uniform. The name badge is yours.",
+"You were told the building was empty. Then the lights came on one room at a time.",
+"A paper crane was folded from a page of your medical file.",
+"You remember the ambulance doors opening. The paramedic outside had no face.",
+"The last note says the monster cannot enter a room unless it hears you breathe.",];
+function interact(){let o=nearest();if(!o){flash('Nothing within reach.');return}let k=o.userData.kind;if(k==='key'){hasKey=true;o.visible=false;flash('Exit key recovered. Find the door.')}else if(k==='memory'){memoriesFound++;o.visible=false;$('memoryHud').textContent=`MEMORIES ${memoriesFound} / 60`;$('memoryText').textContent=memoryStories[(o.userData.index-1)%memoryStories.length];$('memoryStory').style.display='block';clearTimeout(interact.storyTimer);interact.storyTimer=setTimeout(()=>$('memoryStory').style.display='none',6500);award('firstMemory','First Remembrance','You found a memory.');if(memoriesFound===60)award('allMemories','Whole Story','All 60 memories recovered this level.');flash('MEMORY '+memoriesFound+'/60 — A fragment of your past returns.')}else if(k==='secret'){secretCount++;o.visible=false;award('secret1','Not on the Map','You found a hidden secret.');if(secretCount>=5)award('secret5','Ward Explorer','Five secrets uncovered.');flash('Secret discovered!')}else if(k==='battery'){battery=Math.min(100,battery+30);o.visible=false;flash('Battery +30%.')}else if(k==='exit'){if(!hasKey){flash('THE DOOR IS LOCKED. Find the brass key.')}else if(memoriesFound<60){flash(`THE DOOR REMAINS SEALED. Memories ${memoriesFound}/60.`)}else{if(o.userData.blocker){colliders=colliders.filter(c=>c!==o.userData.blocker);o.userData.blocker=null}o.rotation.y=Math.PI/2;flash('The lock turns. The door opens...');setTimeout(()=>{if(started&&!ended)completeLevel()},650)}}}
 function completeLevel(){if(mode==='career'){award('escape','I Made It Out','You escaped a level.');if(level>=10)award('level10','Ten Nights','Reached level 10.');if(level>=50)award('level50','Halfway Home','Reached level 50.');if(level>=100){award('level100','The Last Door','Completed all 100 levels.');finish(true);return}level++;mazeSize=Math.min(35,17+Math.floor((level-1)/7)*2);flash('Level cleared. The next ward is larger.');buildWorld()}else if(mode==='infinite'){runDepth++;level=runDepth;mazeSize=Math.min(39,17+Math.floor(runDepth/3)*2);buildWorld()}else finish(true)}
-function finish(win){stopAmbience();ended=true;$('end').style.display='flex';$('endingTitle').textContent=win?'YOU ESCAPED':'THE WARD KEPT YOU';$('endingText').textContent=win?`You survived ${mode==='infinite'?runDepth:level} levels and recovered ${memoriesFound} memories on your final level.`:`You reached level ${level}. Memories recovered this level: ${memoriesFound}/16. Secrets: ${secretCount}.`;}
+function finish(win){stopAmbience();ended=true;$('end').style.display='flex';$('endingTitle').textContent=win?'YOU ESCAPED':'THE WARD KEPT YOU';$('endingText').textContent=win?`You survived ${mode==='infinite'?runDepth:level} levels and recovered ${memoriesFound} memories on your final level.`:`You reached level ${level}. Memories recovered this level: ${memoriesFound}/60. Secrets: ${secretCount}.`;}
 function hurt(){health=Math.max(0,health- (difficulty==='hard'?28:18));$('damage').style.opacity='.8';setTimeout(()=>$('damage').style.opacity='0',180);if(health<=0){if(mode==='infinite')award('infinite10','Still Breathing','You reached ten endless levels.');finish(false)}}
 function toggleFlash(){flashOn=!flashOn&&battery>0;flashlightSpot.visible=flashOn;$('flashlight').classList.toggle('active',flashOn);flash(flashOn?'Flashlight ON.':'Flashlight OFF.')}
+function triggerJumpscare(){
+ const el=$('jumpscare');if(!el)return;
+ el.classList.remove('show');void el.offsetWidth;el.classList.add('show');
+ $('message').textContent='IT FOUND YOU';
+ if(navigator.vibrate)try{navigator.vibrate([90,35,150])}catch(e){}
+ clearTimeout(triggerJumpscare.timer);triggerJumpscare.timer=setTimeout(()=>el.classList.remove('show'),850);
+}
 function update(dt){if(!started||ended||paused)return;let f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),speed=running?5.4:crouched?1.45:3.35;let ix=f.x*(-move.y)+r.x*move.x,iz=f.z*(-move.y)+r.z*move.x,ilen=Math.hypot(ix,iz)||1;ix=ix/ilen*Math.min(1,Math.hypot(move.x,move.y));iz=iz/ilen*Math.min(1,Math.hypot(move.x,move.y));let accel=1-Math.exp(-dt*9);moveVel.x+=(ix*speed-moveVel.x)*accel;moveVel.z+=(iz*speed-moveVel.z)*accel;let dx=moveVel.x*dt,dz=moveVel.z*dt;if(!collides(player.x+dx,player.z))player.x+=dx;else moveVel.x=0;if(!collides(player.x,player.z+dz))player.z+=dz;else moveVel.z=0;
  if(!grounded){velY-=9.8*dt;camera.position.y+=velY*dt;if(camera.position.y<=(crouched?1.05:1.65)){camera.position.y=crouched?1.05:1.65;velY=0;grounded=true}}else camera.position.y+=( (crouched?1.05:1.65)-camera.position.y)*Math.min(1,dt*12);camera.position.x=player.x;camera.position.z=player.z;camera.rotation.set(pitch,yaw,0);let moving=Math.hypot(moveVel.x,moveVel.z);walkBob+=dt*(moving>0.12?9:2);if(handRig){handRig.position.y=Math.sin(walkBob)*Math.min(.018,moving*.004);handRig.rotation.z=Math.sin(walkBob*.5)*Math.min(.025,moving*.005)}
- if(enemy&&mode!=='practice'){let d=Math.hypot(player.x-enemy.position.x,player.z-enemy.position.z);if(d<mazeSize*1.4)enemy.userData.active=true;if(enemy.userData.active){let a=Math.atan2(player.x-enemy.position.x,player.z-enemy.position.z);let ex=enemy.position.x+Math.sin(a)*enemy.userData.speed*dt,ez=enemy.position.z+Math.cos(a)*enemy.userData.speed*dt;if(!collides(ex,ez)){enemy.position.x=ex;enemy.position.z=ez}enemy.lookAt(player.x,1,player.z);if(d<1.2){hurt();enemy.position.set(exitCell.x,0,exitCell.z);}}}
+ if(enemy&&mode!=='practice'){
+  const d=Math.hypot(player.x-enemy.position.x,player.z-enemy.position.z),u=enemy.userData;
+  u.scareCooldown=Math.max(0,u.scareCooldown-dt);
+  if(d<mazeSize*1.8)u.active=true;
+  u.anim+=dt*(u.active?8:2.4);
+  enemy.children.forEach((part)=>{if(part.name==='arm-1')part.rotation.x=Math.sin(u.anim)*.38;if(part.name==='arm1')part.rotation.x=-Math.sin(u.anim)*.38});
+  enemy.position.y=Math.abs(Math.sin(u.anim*.5))*.07;
+  if(u.active){
+    const a=Math.atan2(player.x-enemy.position.x,player.z-enemy.position.z);
+    let ex=enemy.position.x+Math.sin(a)*u.speed*dt,ez=enemy.position.z+Math.cos(a)*u.speed*dt;
+    if(!collides(ex,ez)){enemy.position.x=ex;enemy.position.z=ez}
+    else { // choose a clear side-step rather than freezing against walls
+      for(const turn of [-.9,.9,1.7,-1.7]){const aa=a+turn,tx=enemy.position.x+Math.sin(aa)*u.speed*dt,tz=enemy.position.z+Math.cos(aa)*u.speed*dt;if(!collides(tx,tz)){enemy.position.x=tx;enemy.position.z=tz;break}}
+    }
+    enemy.lookAt(player.x,1,player.z);
+    if(d<8&&u.scareCooldown<=0){triggerJumpscare();u.scareCooldown=18+Math.random()*12}
+    if(d<1.35){hurt();u.speed=Math.max(.8,u.speed*.82);enemy.position.set(exitCell.x,0,exitCell.z);u.active=false}
+  }
+}
  bots.forEach((b,i)=>{let u=b.userData;u.think-=dt;if(!u.target||u.think<=0||Math.hypot(b.position.x-u.target.x,b.position.z-u.target.z)<.65){u.target=pickBotRoamCell([1,1]);u.think=4+Math.random()*6}let a=Math.atan2(u.target.x-b.position.x,u.target.z-b.position.z),step=u.pace*dt,ex=b.position.x+Math.sin(a)*step,ez=b.position.z+Math.cos(a)*step;if(!collides(ex,b.position.z))b.position.x=ex;else u.think=0;if(!collides(b.position.x,ez))b.position.z=ez;else u.think=0;b.lookAt(u.target.x,1,u.target.z)});
  mapTick-=dt;if(mapTick<=0){drawMiniMap();mapTick=.16}
  let o=nearest();$('hint').style.display=o?'block':'none';$('hint').textContent=o?`TAP USE — ${o.userData.kind.toUpperCase()}`:'';$('stats').innerHTML=`${mode==='infinite'?'DEPTH':'LEVEL'} ${level}${mode==='career'?' / 100':''}<br>HEALTH ${health}<br>BATTERY ${battery}%`;
 }
 let lastFrameAt=0;function animate(now=0){requestAnimationFrame(animate);if(quality==='tab'&&now-lastFrameAt<33)return;lastFrameAt=now;let dt=Math.min(clock.getDelta(),.05);update(dt);if(renderer&&scene&&camera)renderer.render(scene,camera)}function jump(){if(grounded&&!crouched){grounded=false;velY=4.1}}function setCrouch(v){crouched=v;$('crouch').classList.toggle('active',v)}function setRun(v){running=v;$('run').classList.toggle('active',v)}
-function startGame(){mode=document.querySelector('[data-mode].selected')?.dataset.mode||'career';difficulty=$('difficulty').value;theme=$('mapTheme').value;pixelStyle=Number($('pixelStyle').value);quality=$('quality').value;lookSensitivity=Number($('sensitivity').value)*.001;level=1;runDepth=1;moveVel={x:0,z:0};mazeSize=25;ended=false;paused=false;started=true;$('start').style.display='none';$('end').style.display='none';$('pause').style.display='none';$('gameTools').style.display='flex';$('toolPanel').style.display='none';buildWorld();clock.start();startAmbience();flash('Find the brass key. Recover all 16 memories.');}
+function startGame(){mode=document.querySelector('[data-mode].selected')?.dataset.mode||'career';difficulty=$('difficulty').value;theme=$('mapTheme').value;pixelStyle=Number($('pixelStyle').value);quality=$('quality').value;lookSensitivity=Number($('sensitivity').value)*.001;level=1;runDepth=1;moveVel={x:0,z:0};mazeSize=25;ended=false;paused=false;started=true;$('start').style.display='none';$('end').style.display='none';$('pause').style.display='none';$('gameTools').style.display='flex';$('toolPanel').style.display='none';buildWorld();clock.start();startAmbience();flash('Find the brass key. Recover all 60 memories.');}
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-mode]').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');$('botRow').style.display=b.dataset.mode==='squad'?'flex':'none'});$('botRow').style.display='none';$('begin').onclick=startGame;$('showAchievements').onclick=showAchievements;
 $('optionsButton').onclick=()=>{$('menuSettings').style.display=$('menuSettings').style.display==='block'?'none':'block';$('menuServers').style.display='none'};
 $('onlineButton').onclick=()=>{$('menuServers').style.display=$('menuServers').style.display==='block'?'none':'block';$('menuSettings').style.display='none'};
@@ -302,8 +411,8 @@ $('joinServer').onclick=()=>{const a=$('serverAddress').value.trim();$('serverMe
 function openTool(kind){const panel=$('toolPanel'),content=$('toolContent');$('toolTitle').textContent=kind.toUpperCase();panel.style.display='block';if(kind==='settings'){content.innerHTML='<p>Graphics preset</p><select id="quickQuality" style="width:100%;padding:8px;background:#17232d;color:white"><option value="tab">Tab Mode</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select><p>Changes apply next time you enter a level.</p>';content.querySelector('select').value=quality;content.querySelector('select').onchange=e=>{quality=e.target.value;flash('Graphics preset saved for next level.')}}else if(kind==='chat'){content.innerHTML='<div id="chatLog">Local quick chat only. Online chat will be available when real servers are connected.</div><input id="chatInput" maxlength="100" placeholder="Type a message"><button class="toolBtn" id="sendChat">SEND</button>';content.querySelector('#sendChat').onclick=()=>{let v=content.querySelector('#chatInput').value.trim();if(v){content.querySelector('#chatLog').textContent+='\nYOU: '+v;content.querySelector('#chatInput').value=''}}}else{content.innerHTML='<p>Choose an emote</p>'+['👋 WAVE','👍 THUMBS UP','😨 SCARED','🤫 QUIET','🏃 RUN'].map(x=>'<button class="toolBtn emoteChoice">'+x+'</button>').join('');content.querySelectorAll('.emoteChoice').forEach(b=>b.onclick=()=>{flash('EMOTE: '+b.textContent);panel.style.display='none'})}}
 $('settingsQuick').onclick=()=>openTool('settings');$('chatQuick').onclick=()=>openTool('chat');$('emoteQuick').onclick=()=>openTool('emotes');$('closeTools').onclick=()=>{$('toolPanel').style.display='none'};
 function returnToMenu(){stopAmbience();paused=false;started=false;ended=false;$('pause').style.display='none';$('end').style.display='none';$('start').style.display='flex';$('gameTools').style.display='none';$('toolPanel').style.display='none';$('memoryStory').style.display='none';if(renderer){renderer.dispose();renderer=null}$('game').innerHTML='';move.x=move.y=0;moveVel={x:0,z:0}}
-$('playAgain').onclick=()=>{returnToMenu();startGame()};$('endMainMenu').onclick=returnToMenu;$('resume').onclick=()=>{paused=false;$('pause').style.display='none';clock.start()};$('backMenu').onclick=returnToMenu;$('leaveGame').onclick=()=>{if(confirm('Leave this run and return to the main menu?'))returnToMenu()};
-function pauseGame(){if(!started||ended)return;paused=true;$('pauseInfo').textContent=`Level ${level} · Memories ${memoriesFound}/16 · Secrets ${secretCount}`;$('pause').style.display='flex'}
+$('playAgain').onclick=()=>{returnToMenu();startGame()};$('endMainMenu').onclick=returnToMenu;$('resume').onclick=()=>{paused=false;$('pause').style.display='none';clock.start()};$('backMenu').onclick=returnToMenu;$('leaveGame').onclick=e=>{e?.preventDefault?.();returnToMenu()};
+function pauseGame(){if(!started||ended)return;paused=true;$('pauseInfo').textContent=`Level ${level} · Memories ${memoriesFound}/60 · Secrets ${secretCount}`;$('pause').style.display='flex'}
 function bindHold(id,fn){let el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);fn(true)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>fn(false)))}bindHold('run',setRun);bindHold('crouch',setCrouch);$('jump').addEventListener('pointerdown',e=>{e.preventDefault();jump()});let lastUseAt=0;function useAction(e){e?.preventDefault?.();let now=performance.now();if(now-lastUseAt<280)return;lastUseAt=now;interact()}$('interact').addEventListener('pointerdown',useAction);$('interact').addEventListener('click',useAction);$('flashlight').addEventListener('pointerdown',e=>{e.preventDefault();toggleFlash()});
 const base=$('stickBase'),stick=$('stick');base.addEventListener('pointerdown',e=>{e.preventDefault();joyId=e.pointerId;base.setPointerCapture(joyId);joyMove(e)});base.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});function joyMove(e){let r=base.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),max=48;if(len>max){dx=dx/len*max;dy=dy/len*max}stick.style.transform=`translate(${dx}px,${dy}px)`;move.x=dx/max;move.y=dy/max}function joyEnd(e){if(e.pointerId===joyId){joyId=null;move.x=move.y=0;stick.style.transform='translate(0,0)'}}['pointerup','pointercancel','lostpointercapture'].forEach(ev=>base.addEventListener(ev,joyEnd));
 const look=$('look');look.addEventListener('pointerdown',e=>{lookId=e.pointerId;lastLook={x:e.clientX,y:e.clientY};look.setPointerCapture(lookId)});look.addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;let dx=e.clientX-lastLook.x,dy=e.clientY-lastLook.y;lastLook={x:e.clientX,y:e.clientY};yaw-=dx*lookSensitivity;pitch=clamp(pitch-dy*lookSensitivity*.7,-1.25,1.25)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>look.addEventListener(ev,e=>{if(e.pointerId===lookId)lookId=null}));
