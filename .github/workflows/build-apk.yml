@@ -1,9 +1,11 @@
+
 name: Build The Quiet Ward APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -27,16 +29,18 @@ jobs:
           gradle-version: '8.9'
 
       - name: Accept Android SDK licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
       - name: Install Android SDK components
-        run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
-      - name: Build installable debug APK
+      - name: Build APK
         working-directory: android
         run: gradle --no-daemon clean assembleDebug
 
-      - name: Name APK for release
+      - name: Rename APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk The-Quiet-Ward-3D.apk
 
       - name: Upload APK
@@ -46,3 +50,4 @@ jobs:
           path: The-Quiet-Ward-3D.apk
           if-no-files-found: error
           retention-days: 14
+          
